@@ -14,6 +14,8 @@
   REN.lockerUI.init();
   REN.shopUI.init();
   REN.socialUI.init();
+  REN.progressUI.init();
+  REN.match.init();
 
   let sceneReady = true;
   const problems = await REN.loading.run([

@@ -14,7 +14,14 @@ REN.realtime = (() => {
     if (!config.apiKey || !config.databaseURL) return;
     if (!window.firebase) throw new Error("Firebase library failed to load");
     firebase.initializeApp(config);
-    const credential = await firebase.auth().signInAnonymously();
+    const credential = await firebase.auth().signInAnonymously().catch(err => {
+      // Both codes mean the project does not allow anonymous players yet.
+      if (/admin-restricted-operation|operation-not-allowed/.test(err.code)) {
+        console.warn("Enable Anonymous sign-in: Firebase console > Authentication > Sign-in method.");
+        throw new Error("Online party features are unavailable right now");
+      }
+      throw err;
+    });
     uid = credential.user.uid;
     db = firebase.database();
     db.ref("liveops").on("value",

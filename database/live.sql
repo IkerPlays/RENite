@@ -10,7 +10,8 @@ create table public.shop_pool (
 
 insert into public.shop_pool (skin_id, price) values
   ('hooded', 500), ('mage', 600), ('minion', 500),
-  ('cutthroat', 900), ('bonemage', 1000), ('warden', 1500);
+  ('cutthroat', 900), ('bonemage', 1000), ('warden', 1500),
+  ('kit', 900), ('volt', 1800);
 
 -- Four items picked from the pool. The pick changes by itself at 00:00 UTC, no cron needed.
 create function public.get_today_shop()

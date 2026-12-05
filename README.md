@@ -2,7 +2,19 @@
 
 An open source battle royale that runs in the browser.
 
-Pre-alpha: loading screen, 3D lobby, locker, daily item shop, accounts, friends, parties, text and voice chat. Matches are not playable yet.
+Pre-alpha: 3D lobby, locker, daily item shop, accounts, friends, parties, text and voice chat, and playable matches with bots and other players, building, a closing storm, XP and levels.
+
+## Controls
+| Action | Keyboard and mouse |
+|---|---|
+| Move, jump, crouch | WASD, Space, C |
+| Shoot, aim | Left click, right click |
+| Reload, switch weapon | R, 1 to 4 or mouse wheel |
+| Open chest | E |
+| Wall | Q, then click |
+| Match chat, pause | Enter, Esc |
+
+Phones and tablets get on screen controls.
 
 ## Run it
 3D models need a web server. Either host the folder (Netlify, GitHub Pages) or run:
@@ -21,7 +33,8 @@ css/                 styles
 js/config/           backend keys and game data
 js/core/             storage, UI helpers, audio
 js/services/         Supabase, Firebase and voice
-js/lobby/            3D scene
+js/lobby/            lobby scene and characters
+js/game/             matches: island, fighters, bots, networking and HUD
 js/ui/               screens
 assets/              models and images
 database/            SQL, edge function and Firebase rules
@@ -29,9 +42,8 @@ docs/SETUP.md        backend setup
 ```
 
 ## Roadmap
-- Third person movement and first island
-- Weapons, building and storm
-- Matchmaking and game servers
+- Ramps and floors, more weapons and vehicles
+- Dedicated game servers with anti cheat
 - Move to a game engine
 
 ## License

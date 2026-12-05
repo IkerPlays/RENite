@@ -46,27 +46,26 @@ REN.live = (() => {
     return data;
   }
 
-  // Realtime channel for a match. Positions are broadcast and never written to the database.
-  // Ready for the gameplay update: const match = REN.live.joinMatch(id, me, onMove, onPlayers)
-  function joinMatch(matchId, me, onMove, onPlayers) {
+  // Realtime channel used by the queue, parties and matches. Messages are broadcast, never stored.
+  function channel(name, { key, meta, onMessage, onPeers, onError }) {
     if (!client) throw new Error("Live server is not configured");
-    const channel = client.channel("match:" + matchId, { config: { presence: { key: me.id } } });
-    channel
-      .on("broadcast", { event: "move" }, ({ payload }) => onMove(payload))
-      .on("presence", { event: "sync" }, () => onPlayers(Object.keys(channel.presenceState())))
-      .subscribe(status => { if (status === "SUBSCRIBED") channel.track({ username: me.username, skin: me.skin }); });
-
-    let lastSent = 0;
+    const ch = client.channel(name, { config: { presence: { key } } });
+    let ready = false;
+    ch.on("broadcast", { event: "msg" }, ({ payload }) => onMessage && onMessage(payload.type, payload.data))
+      .on("presence", { event: "sync" }, () => {
+        if (!onPeers) return;
+        const state = ch.presenceState();
+        onPeers(Object.keys(state).map(id => ({ ...state[id][0], id })));
+      })
+      .subscribe(status => {
+        if (status === "SUBSCRIBED") { ready = true; if (meta) ch.track(meta); }
+        else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !ready && onError) onError(status);
+      });
     return {
-      sendPosition(x, y, z, rotation) {
-        const now = performance.now();
-        if (now - lastSent < 66) return; // about 15 updates per second
-        lastSent = now;
-        channel.send({ type: "broadcast", event: "move", payload: { id: me.id, x, y, z, rotation } });
-      },
-      leave() { client.removeChannel(channel); }
+      send(type, data) { if (ready) ch.send({ type: "broadcast", event: "msg", payload: { type, data } }); },
+      leave() { ready = false; client.removeChannel(ch); }
     };
   }
 
-  return { init, shop, news, joinMatch, get enabled() { return !!client; } };
+  return { init, shop, news, channel, get enabled() { return !!client; } };
 })();

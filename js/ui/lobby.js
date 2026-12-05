@@ -126,37 +126,65 @@ REN.lobbyUI = (() => {
     });
   }
 
-  /* Matchmaking (no game servers yet) */
+  /* Matchmaking */
 
-  function startMatchmaking() {
+  let partyChannel = null;
+  let partyId = null;
+  let searching = false;
+
+  // Party members hear each other press Play through the live server.
+  function syncPartyChannel() {
+    if (room.id === partyId) return;
+    if (partyChannel) partyChannel.leave();
+    partyChannel = null;
+    partyId = room.id;
+    if (!partyId || !REN.live.enabled) return;
+    partyChannel = REN.live.channel("party:" + partyId, {
+      key: REN.realtime.uid,
+      onMessage: (type, data) => {
+        if (type !== "play" || searching || REN.match.current) return;
+        if (!REN.game.modes.some(m => m.id === data.mode)) return;
+        REN.store.data.mode = data.mode;
+        renderModes();
+        REN.menu.show("play");
+        search();
+      }
+    });
+  }
+
+  function play() {
+    const mode = selectedMode();
+    if (!mode || searching) return;
+    if (partyChannel) partyChannel.send("play", { mode: mode.id });
+    search();
+  }
+
+  async function search() {
     const mode = selectedMode();
     if (!mode) return;
+    searching = true;
     REN.audio.play("start");
-    let seconds = 0;
     $("matchmaking").hidden = false;
     $("playbox").classList.add("is-searching");
     $("mm-title").textContent = "Searching";
     $("mm-time").textContent = "0:00";
-    matchTimer = setInterval(() => {
-      seconds++;
-      $("mm-time").textContent = "0:" + String(seconds).padStart(2, "0");
-      if (seconds >= 5) {
-        stopMatchmaking();
-        toast("No game servers yet. Matches arrive with the island update.");
-      }
-    }, 1000);
+    const setup = await REN.matchmaker.find(mode.id, (seconds, players) => {
+      $("mm-time").textContent = "0:" + String(seconds).padStart(2, "0") + (players > 1 ? `  ·  ${players} players` : "");
+    });
+    stopMatchmaking();
+    if (setup) await attempt(() => REN.match.start(setup));
   }
 
   function stopMatchmaking() {
-    clearInterval(matchTimer);
+    searching = false;
     $("matchmaking").hidden = true;
     $("playbox").classList.remove("is-searching");
   }
 
   function init() {
     $("mode-btn").addEventListener("click", () => openModal("mode-modal"));
-    $("play-btn").addEventListener("click", startMatchmaking);
-    $("mm-cancel").addEventListener("click", stopMatchmaking);
+    $("play-btn").addEventListener("click", play);
+    $("mm-cancel").addEventListener("click", REN.matchmaker.cancel);
     $("party-btn").addEventListener("click", () => openModal("party-modal"));
     $("party-create").addEventListener("click", () => attempt(() => REN.realtime.join("party_" + newCode())));
     $("party-join").addEventListener("submit", e => {
@@ -172,7 +200,7 @@ REN.lobbyUI = (() => {
     }));
 
     REN.bus.on("liveops", data => { liveops = data; renderModes(); renderEvent(); });
-    REN.bus.on("room", data => { room = data; renderParty(); });
+    REN.bus.on("room", data => { room = data; renderParty(); syncPartyChannel(); });
     REN.bus.on("news", () => attempt(loadNews));
     REN.bus.on("frame", placeTags);
     REN.bus.on("profile", renderSquad);
@@ -184,5 +212,5 @@ REN.lobbyUI = (() => {
     renderParty();
   }
 
-  return { init, loadNews, stopMatchmaking };
+  return { init, loadNews, play };
 })();

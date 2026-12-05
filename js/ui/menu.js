@@ -24,6 +24,7 @@ REN.menu = (() => {
   }
 
   function onKey(e) {
+    if (REN.match.current) return;
     if (REN.settingsUI.captureKey(e)) return;
     if (e.code !== "Escape") return;
     const open = $$(".modal").find(m => !m.hidden);
@@ -35,7 +36,7 @@ REN.menu = (() => {
   function init() {
     $$(".tab").forEach(t => t.addEventListener("click", () => show(t.dataset.tab)));
     $$("[data-close]").forEach(b => b.addEventListener("click", () => { b.closest(".modal").hidden = true; }));
-    $$(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.hidden = true; }));
+    $$(".modal:not(#pause)").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.hidden = true; }));
     $("version").textContent = "v" + REN.game.version;
     window.addEventListener("keydown", onKey);
 

@@ -121,6 +121,29 @@ REN.accounts = (() => {
     if (!user) { profile = guestProfile(); publish(); }
   }
 
+  // Saves a finished match. Signed in players are rewarded by the database, guests locally.
+  async function recordMatch(result) {
+    if (user) {
+      const reward = check(await client.rpc("record_match", {
+        p_placement: result.placement, p_teams: result.teams, p_kills: result.kills,
+        p_damage: result.damage, p_seconds: result.seconds
+      }));
+      await refresh();
+      return reward;
+    }
+    const reward = REN.rules.reward(result);
+    const guest = REN.store.data.guest;
+    guest.xp += reward.xp;
+    guest.coins += reward.coins;
+    guest.stats.matches++;
+    guest.stats.kills += result.kills;
+    if (result.placement === 1) guest.stats.wins++;
+    REN.store.save();
+    profile = guestProfile();
+    publish();
+    return reward;
+  }
+
   async function friends() {
     requireAccount();
     return check(await client.rpc("list_friends"));
@@ -142,7 +165,7 @@ REN.accounts = (() => {
   }
 
   return {
-    init, refresh, signIn, signUp, signOut, equip, buy, rename,
+    init, refresh, signIn, signUp, signOut, equip, buy, rename, recordMatch,
     friends, addFriend, answerRequest, removeFriend,
     get enabled() { return !!client; },
     get profile() { return profile; }

@@ -12,7 +12,9 @@ REN.store = (() => {
       guest: {
         username: "Player" + Math.floor(1000 + Math.random() * 9000),
         coins: REN.game.guestCoins,
-        equipped: "knight",
+        xp: 0,
+        stats: { matches: 0, wins: 0, kills: 0 },
+        equipped: "ren",
         owned: REN.game.skins.filter(s => s.starter).map(s => s.id)
       }
     };
@@ -23,6 +25,10 @@ REN.store = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY));
       if (saved) {
+        // Starter skins added in later versions are granted to existing guests.
+        if (saved.guest) saved.guest.owned = [...new Set([...base.guest.owned, ...(saved.guest.owned || [])])];
+        // Ctrl + W closes the tab, so the old default for crouch moves to C.
+        if (saved.keys && saved.keys.crouch === "ControlLeft") saved.keys.crouch = "KeyC";
         return {
           ...base, ...saved,
           settings: { ...base.settings, ...saved.settings },

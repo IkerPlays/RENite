@@ -1,9 +1,7 @@
-// 3D lobby: landscape, player and squad. Uses CC0 KayKit models (see CREDITS.md).
+// 3D lobby: landscape, player and squad.
 window.REN = window.REN || {};
 
 REN.scene = (() => {
-  // Weapons and props bundled inside the character files, hidden in the lobby.
-  const PROPS = /sword|shield|axe|wand|staff|spellbook|knife|crossbow|throwable|mug/i;
   const WIDE_SLOTS = [{ x: -2.5, z: -0.9 }, { x: 2.5, z: -0.9 }, { x: 4.7, z: -2.2 }];
   const TALL_SLOTS = [{ x: -1.55, z: -2 }, { x: 1.55, z: -2 }, { x: -0.95, z: -4.6 }];
   const slotAt = index => {
@@ -17,8 +15,9 @@ REN.scene = (() => {
     actor.model.rotation.y = index ? -slot.x * 0.08 : rotation;
   }
 
-  let renderer, scene, camera, clock, canvas, sun, loader;
-  const cache = new Map();
+  let renderer, scene, camera, clock, canvas, sun;
+  let idleTime = 0;
+  let paused = false;
   const actors = []; // 0 = local player, 1..3 = squad slots
   const tokens = [];
   let view = "play";
@@ -28,48 +27,8 @@ REN.scene = (() => {
   const target = { y: 2.5, z: 10.5, look: 1.55, offset: 0 };
   const clouds = [];
 
-  const color = hex => new THREE.Color(hex).convertSRGBToLinear();
+  const { load, color } = { load: path => REN.characters.load(path), color: hex => REN.characters.color(hex) };
   const flat = (hex, extra) => new THREE.MeshStandardMaterial({ color: color(hex), roughness: 0.9, ...extra });
-
-  function load(path) {
-    if (!cache.has(path)) {
-      const request = new Promise((resolve, reject) => loader.load(path, resolve, undefined,
-        () => reject(new Error("Could not load " + path))));
-      request.catch(() => cache.delete(path));
-      cache.set(path, request);
-    }
-    return cache.get(path);
-  }
-
-  const loadSkin = id => load(`assets/models/characters/${id}.glb`);
-
-  async function createActor(skinId) {
-    const gltf = await loadSkin(skinId);
-    const model = THREE.SkeletonUtils.clone(gltf.scene);
-    model.traverse(node => {
-      if (PROPS.test(node.name)) node.visible = false;
-      if (node.isMesh) { node.castShadow = true; node.frustumCulled = false; }
-    });
-    const mixer = new THREE.AnimationMixer(model);
-    const clip = name => mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, name));
-    const idle = clip("Idle");
-    idle.play();
-    return {
-      skinId, model, mixer,
-      cheer() {
-        const action = clip("Cheer");
-        action.reset().setLoop(THREE.LoopOnce).play();
-        idle.crossFadeTo(action, 0.2, false);
-        const done = e => {
-          if (e.action !== action) return;
-          mixer.removeEventListener("finished", done);
-          idle.reset().play();
-          action.crossFadeTo(idle, 0.3, false);
-        };
-        mixer.addEventListener("finished", done);
-      }
-    };
-  }
 
   function removeActor(index) {
     const actor = actors[index];
@@ -84,7 +43,7 @@ REN.scene = (() => {
     tokens[index] = token;
     if (!skinId) return removeActor(index);
     if (actors[index] && actors[index].skinId === skinId) return;
-    const actor = await createActor(skinId);
+    const actor = await REN.characters.create(skinId);
     if (tokens[index] !== token) return; // a newer request replaced this one
     removeActor(index);
     place(actor, index);
@@ -211,7 +170,7 @@ REN.scene = (() => {
 
   function bindDrag() {
     let lastX = null;
-    canvas.addEventListener("pointerdown", e => { lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointerdown", e => { if (paused) return; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener("pointermove", e => {
       if (lastX === null) return;
       rotation += (e.clientX - lastX) * 0.012;
@@ -230,8 +189,11 @@ REN.scene = (() => {
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
+    if (paused) return; // a match is using the renderer
     const k = 1 - Math.pow(0.003, dt);
     actors.forEach(a => a && a.mixer.update(dt));
+    idleTime += dt;
+    if (idleTime > 11) { idleTime = 0; if (actors[0]) actors[0].cheer(); }
     if (actors[0]) actors[0].model.rotation.y += (rotation - actors[0].model.rotation.y) * k;
     clouds.forEach(c => { c.position.x += dt * 0.35; if (c.position.x > 45) c.position.x = -45; });
 
@@ -259,7 +221,6 @@ REN.scene = (() => {
     camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
     camera.position.set(0, 3.5, 15);
     clock = new THREE.Clock();
-    loader = new THREE.GLTFLoader();
 
     scene.add(new THREE.HemisphereLight(color("#cfeaff"), color("#6b8f4e"), 0.8));
     sun = new THREE.DirectionalLight(color("#fff3dc"), 1.05);
@@ -279,6 +240,11 @@ REN.scene = (() => {
     await buildWorld();
   }
 
-  const api = { init, loadSkin, setPlayer, setSquad, setView, applyQuality, project, frames: 0 };
+  const api = {
+    init, setPlayer, setSquad, setView, applyQuality, project, frames: 0,
+    get renderer() { return renderer; },
+    pause() { paused = true; },
+    resume() { paused = false; resize(); }
+  };
   return api;
 })();

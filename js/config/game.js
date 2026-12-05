@@ -2,11 +2,15 @@
 window.REN = window.REN || {};
 
 REN.game = {
-  version: "0.2.0",
+  version: "0.3.0",
   maxParty: 4,
   guestCoins: 1500,
 
   skins: [
+    // Original RENite characters (custom parts and colors built on the KayKit rig)
+    { id: "ren",       name: "Ren",          rarity: "legendary", price: 0,    starter: true },
+    { id: "kit",       name: "Kit",          rarity: "epic",      price: 900 },
+    { id: "volt",      name: "Volt",         rarity: "legendary", price: 1800 },
     { id: "knight",    name: "Sir Ren",     rarity: "common",    price: 0,    starter: true },
     { id: "rogue",     name: "Scout",       rarity: "common",    price: 0,    starter: true },
     { id: "barbarian", name: "Brute",       rarity: "common",    price: 0,    starter: true },
@@ -35,10 +39,11 @@ REN.game = {
     { id: "left",     name: "Move left",    key: "KeyA" },
     { id: "right",    name: "Move right",   key: "KeyD" },
     { id: "jump",     name: "Jump",         key: "Space" },
-    { id: "crouch",   name: "Crouch",       key: "ControlLeft" },
+    { id: "crouch",   name: "Crouch",       key: "KeyC" },
+    { id: "reload",   name: "Reload",       key: "KeyR" },
     { id: "build",    name: "Build",        key: "KeyQ" },
     { id: "interact", name: "Interact",     key: "KeyE" }
   ]
 };
 
-REN.getSkin = id => REN.game.skins.find(s => s.id === id) || REN.game.skins[0];
+REN.getSkin = id => REN.game.skins.find(s => s.id === id) || REN.game.skins.find(s => s.id === "knight");
