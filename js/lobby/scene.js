@@ -20,6 +20,8 @@ REN.scene = (() => {
   let paused = false;
   let dragging = false;
   let due;
+  let lastInput = 0;
+  const IDLE_AFTER = 4000; // ms without input before the lobby saves power
   const actors = []; // 0 = local player, 1..3 = squad slots
   const tokens = [];
   let view = "play";
@@ -143,6 +145,7 @@ REN.scene = (() => {
   // Each screen frames the character so panels do not cover it.
   function setView(name) {
     view = name;
+    wake(); // the camera is about to travel to its new spot
     if (!renderer) return;
     const portrait = window.innerWidth < window.innerHeight;
     target.z = portrait ? 13.5 : 10.5;
@@ -186,19 +189,20 @@ REN.scene = (() => {
     return { x: (v.x + 1) / 2 * window.innerWidth, y: (1 - v.y) / 2 * window.innerHeight };
   }
 
-  // The lobby idles at a low frame rate, and lower still while something covers it.
-  function frameRate() {
-    const full = REN.perf.limit() || 60;
-    if (document.getElementById("menu").hidden) return 5;
-    if (!document.hasFocus()) return 10;
-    if (dragging) return full;
-    if ((view !== "play" && view !== "locker") || document.querySelector(".modal:not([hidden])")) return 15;
-    return REN.perf.limit() ? 30 : 60;
+  const wake = () => { lastInput = performance.now(); };
+
+  // Full speed while the player is doing something; an untouched lobby saves power.
+  function frameRate(now) {
+    const full = REN.perf.limit(); // 0 means unlimited
+    if (document.getElementById("menu").hidden) return 10; // hidden behind the loading art
+    if (!document.hasFocus()) return 20;
+    if (dragging || now - lastInput < IDLE_AFTER) return full;
+    return full ? Math.min(30, full) : 30;
   }
 
   function frame(now = performance.now()) {
     requestAnimationFrame(frame);
-    if (paused || !due(now, frameRate())) return; // paused: a match is using the renderer
+    if (paused || !due(now, frameRate(now))) return; // paused: a match is using the renderer
     const dt = Math.min(clock.getDelta(), 0.1);
     const k = 1 - Math.pow(0.003, dt);
     actors.forEach(a => a && a.mixer.update(dt));
@@ -248,6 +252,7 @@ REN.scene = (() => {
     scene.add(rim);
 
     bindDrag();
+    ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"].forEach(n => window.addEventListener(n, wake, { passive: true }));
     window.addEventListener("resize", resize);
     applyQuality();
     frame();

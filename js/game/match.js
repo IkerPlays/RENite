@@ -470,10 +470,17 @@ REN.match = (() => {
     });
   }
 
+  // Bots can wait; real people connected to the same match cannot.
+  function othersPlaying() {
+    return !!m.net && m.fighters.some(f => f.kind !== "bot" && f !== m.self && (m.peers.has(f.id) || m.time < 10));
+  }
+
   function loop(now = performance.now()) {
     if (!m) return;
     m.frame = requestAnimationFrame(loop);
-    const frozen = m.paused && !m.net;
+    // Pausing stops the world unless other people are playing in it.
+    const frozen = m.paused && !othersPlaying();
+    if (m.paused) $("pause-note").textContent = frozen ? "The match is paused." : "Other players are in this match, so it keeps running.";
     // Menus and unfocused windows do not need a full frame rate.
     let fps = REN.perf.limit();
     if (frozen) fps = 5;
@@ -505,6 +512,9 @@ REN.match = (() => {
 
   /* Start and end */
 
+  // Hands the browser a frame, so the page does not freeze while a match loads.
+  const breathe = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
   async function start(setup) {
     if (m) leave();
     $("menu").hidden = true;
@@ -524,8 +534,10 @@ REN.match = (() => {
       sun.shadow.normalBias = 0.03;
       scene.add(sun, sun.target);
 
+      await breathe();
       const world = await REN.world.create(setup.seed);
       scene.add(world.group);
+      await breathe();
 
       const stormWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 72, 1, true),
         new THREE.MeshBasicMaterial({ color: color("#8b2be2"), transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false }));
@@ -589,6 +601,11 @@ REN.match = (() => {
         });
       }
 
+      await breathe();
+      // Without this, shaders compile during the first seconds of play and the game stutters.
+      m.camera.position.set(self.pos.x, self.pos.y + 4, self.pos.z - 8);
+      m.camera.lookAt(self.pos);
+      REN.scene.renderer.compile(scene, m.camera);
       REN.scene.pause();
       REN.perf.resetScale();
       REN.scene.resize();
@@ -612,7 +629,10 @@ REN.match = (() => {
     m.paused = value;
     $("pause").hidden = !value;
     if (value) { if (document.pointerLockElement) document.exitPointerLock(); }
-    else REN.input.lock();
+    else {
+      REN.input.endFrame(); // forget what was pressed while the menu was open
+      REN.input.lock();
+    }
   }
 
   function openChat() {
