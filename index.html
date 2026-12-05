@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RENite</title>
+  <meta name="description" content="RENite, an open source battle royale">
+  <meta name="theme-color" content="#0a3f8f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/loading.css">
+  <link rel="stylesheet" href="css/lobby.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <link rel="stylesheet" href="css/match.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <section id="loading" class="loading">
+    <h1 class="logo logo--big">RENite</h1>
+    <div class="loading__action">
+      <div id="loading-busy" class="loading__busy"><span class="spinner"></span>Loading</div>
+      <button type="button" id="continue-btn" class="btn-big" hidden>Continue</button>
+      <p id="loading-error" class="loading__error" hidden></p>
+    </div>
+  </section>
+
+  <main id="menu" class="menu" data-view="play" hidden>
+    <header class="topbar">
+      <span class="logo logo--small">RENite</span>
+      <nav class="tabs">
+        <button type="button" class="tab" data-tab="play">Play</button>
+        <button type="button" class="tab" data-tab="locker">Locker</button>
+        <button type="button" class="tab" data-tab="shop">Item Shop</button>
+        <button type="button" class="tab" data-tab="friends">Friends</button>
+        <button type="button" class="tab" data-tab="settings">Settings</button>
+      </nav>
+      <div class="topbar__right">
+        <div id="balance" class="balance" title="Coins"></div>
+        <button type="button" id="profile-btn" class="profile">
+          <img id="profile-img" alt="">
+          <span><strong id="profile-name"></strong><small id="profile-state"></small></span>
+          <span class="level" title="Level"><b id="level">1</b><i><i id="level-fill"></i></i><small id="level-text"></small></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="screen screen--play" data-screen="play">
+      <div id="slots" class="slots"></div>
+      <div class="feed">
+        <div id="maintenance" class="maintenance" hidden></div>
+        <article id="event" class="event" hidden>
+          <small id="event-time"></small>
+          <h3 id="event-title"></h3>
+          <p id="event-text"></p>
+        </article>
+        <article id="news" class="newscard" hidden>
+          <small id="news-tag"></small>
+          <h3 id="news-title"></h3>
+          <p id="news-body"></p>
+          <div id="news-dots" class="dots"></div>
+        </article>
+      </div>
+
+      <div id="playbox" class="playbox">
+        <button type="button" id="mode-btn" class="modecard">
+          <span><strong id="mode-name"></strong><small id="mode-info"></small></span>
+          <em>Change</em>
+        </button>
+        <button type="button" id="play-btn" class="btn-big btn-big--play">Play</button>
+        <div id="matchmaking" class="matchmaking" hidden>
+          <span class="spinner"></span>
+          <span><strong id="mm-title"></strong><small id="mm-time"></small></span>
+          <button type="button" id="mm-cancel" class="btn btn--danger">Cancel</button>
+        </div>
+      </div>
+
+      <div class="social">
+        <div id="chat" class="chat" hidden>
+          <div class="chat__voice">
+            <button type="button" id="voice-btn" class="btn btn--small"></button>
+            <button type="button" id="mute-btn" class="btn btn--small" hidden></button>
+          </div>
+          <div id="chat-log" class="chat__log" aria-live="polite"></div>
+          <form id="chat-form" class="inline">
+            <input id="chat-input" maxlength="200" placeholder="Message your party" autocomplete="off">
+            <button class="btn btn--primary">Send</button>
+          </form>
+        </div>
+        <div class="social__buttons">
+          <button type="button" id="party-btn" class="btn"><span id="party-count">Party</span></button>
+          <button type="button" id="chat-btn" class="btn">Chat <b id="chat-badge" class="badge" hidden></b></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen screen--locker" data-screen="locker">
+      <div class="drawer">
+        <header class="drawer__head"><h2>Locker</h2><small id="locker-count"></small></header>
+        <div id="locker-grid" class="grid"></div>
+      </div>
+      <div class="nameplate"><span id="locker-rarity" class="rarity"></span><h3 id="locker-name"></h3></div>
+    </section>
+
+    <section class="screen screen--page" data-screen="shop">
+      <div class="page">
+        <header class="page__head">
+          <h2>Item Shop</h2>
+          <p>New items in <strong id="shop-timer">--:--:--</strong></p>
+        </header>
+        <div id="shop-grid" class="shopgrid"></div>
+        <p id="shop-empty" hidden>The shop is empty right now.</p>
+      </div>
+    </section>
+
+    <section class="screen screen--page" data-screen="friends">
+      <div class="page page--narrow">
+        <header class="page__head"><h2>Friends</h2></header>
+        <p id="friends-locked">Sign in to add friends. Your profile button is in the top right corner.</p>
+        <div id="friends-body" hidden>
+          <form id="friend-form" class="inline">
+            <input id="friend-input" maxlength="20" placeholder="Username" autocomplete="off">
+            <button class="btn btn--primary">Add friend</button>
+          </form>
+          <ul id="friends-list" class="friends"></ul>
+          <p id="friends-empty">No friends yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen screen--page" data-screen="settings">
+      <div class="page page--narrow">
+        <header class="page__head"><h2>Settings</h2></header>
+        <h4>Profile</h4>
+        <label class="field"><span>Guest name</span><input id="set-name" maxlength="16" autocomplete="off"></label>
+        <h4>Audio</h4>
+        <label class="field"><span>Master</span><input type="range" min="0" max="100" data-setting="master"><output></output></label>
+        <label class="field"><span>Music</span><input type="range" min="0" max="100" data-setting="music"><output></output></label>
+        <label class="field"><span>Effects</span><input type="range" min="0" max="100" data-setting="sfx"><output></output></label>
+        <h4>Video</h4>
+        <label class="field"><span>Quality</span>
+          <select data-setting="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+        </label>
+        <label class="field"><span>Show FPS</span><input type="checkbox" data-setting="showFps"></label>
+        <div class="field"><span>Fullscreen</span><button type="button" id="fullscreen-btn" class="btn">Toggle</button></div>
+        <h4>Controls</h4>
+        <div id="keys" class="keys"></div>
+        <h4>Data</h4>
+        <button type="button" id="reset-btn" class="btn btn--danger">Reset local data</button>
+        <p class="fineprint">RENite <span id="version"></span>. Open source under the MIT license.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="mode-modal" class="modal" hidden>
+    <div class="modal__box modal__box--wide">
+      <header class="modal__head"><h2>Game modes</h2><button type="button" class="btn" data-close>Close</button></header>
+      <div id="modes" class="modes"></div>
+    </div>
+  </div>
+
+  <div id="party-modal" class="modal" hidden>
+    <div class="modal__box">
+      <header class="modal__head"><h2>Party</h2><button type="button" class="btn" data-close>Close</button></header>
+      <div id="party-out">
+        <button type="button" id="party-create" class="btn btn--primary btn--block">Create party</button>
+        <form id="party-join" class="inline">
+          <input id="party-input" maxlength="6" placeholder="Party code" autocomplete="off">
+          <button class="btn">Join</button>
+        </form>
+      </div>
+      <div id="party-in" hidden>
+        <p>Share this code with your friends</p>
+        <div class="code"><strong id="party-code"></strong><button type="button" id="party-copy" class="btn">Copy</button></div>
+        <ul id="party-members" class="members"></ul>
+        <button type="button" id="party-leave" class="btn btn--danger btn--block">Leave party</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="buy-modal" class="modal" hidden>
+    <div class="modal__box modal__box--buy">
+      <img id="buy-img" alt="">
+      <span id="buy-rarity" class="rarity"></span>
+      <h2 id="buy-name"></h2>
+      <div id="buy-price"></div>
+      <button type="button" id="buy-btn" class="btn-big"></button>
+      <button type="button" class="btn btn--block" data-close>Back</button>
+    </div>
+  </div>
+
+  <div id="account-modal" class="modal" hidden>
+    <div class="modal__box">
+      <header class="modal__head"><h2 id="account-title"></h2><button type="button" class="btn" data-close>Close</button></header>
+      <p id="account-offline">Accounts are not set up on this build yet. You are playing as a guest and progress stays on this device.</p>
+      <form id="account-form" class="form">
+        <label id="username-row">Username<input id="auth-username" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores" autocomplete="username"></label>
+        <label>Email<input id="auth-email" type="email" required autocomplete="email"></label>
+        <label>Password<input id="auth-password" type="password" required minlength="6"></label>
+        <button id="auth-submit" class="btn btn--primary btn--block"></button>
+        <button type="button" id="auth-switch" class="link"></button>
+      </form>
+      <div id="account-signed"><button type="button" id="signout-btn" class="btn btn--danger btn--block">Sign out</button></div>
+    </div>
+  </div>
+
+  <div id="matchload" class="matchload" hidden><span class="logo logo--big">RENite</span><p><span class="spinner"></span>Building the island</p></div>
+
+  <div id="hud" class="hud" hidden>
+    <div id="vignette" class="vignette"></div>
+    <div id="storm-warning" class="stormfx" hidden></div>
+    <div id="team-tags" class="team-tags"></div>
+    <div id="damage-numbers" class="damage"></div>
+    <div id="touch" class="touch" hidden>
+      <div id="stick" class="stick" hidden><i id="stick-knob"></i></div>
+      <button type="button" class="tbtn tbtn--fire" data-touch="fire">Fire</button>
+      <button type="button" class="tbtn tbtn--jump" data-touch="jump">Jump</button>
+      <button type="button" class="tbtn tbtn--build" data-touch="build">Wall</button>
+      <button type="button" class="tbtn tbtn--use" data-touch="interact">Use</button>
+      <button type="button" class="tbtn tbtn--reload" data-touch="reload">Reload</button>
+      <button type="button" class="tbtn tbtn--pause" data-touch="pause">Menu</button>
+    </div>
+    <div class="hud__map"><canvas id="minimap" width="200" height="200"></canvas><p id="storm-time"></p></div>
+    <div class="hud__score"><span>Alive <b id="alive">0</b></span><span>Kills <b id="kills">0</b></span></div>
+    <div id="feed-kills" class="killfeed"></div>
+    <p id="announce" class="announce" aria-live="polite"></p>
+    <div class="crosshair"></div>
+    <div id="hitmarker" class="hitmarker"></div>
+    <p id="prompt" class="prompt" hidden></p>
+    <div class="vitals">
+      <div class="vital vital--shield"><i id="shield-fill"></i><span id="shield-text">0</span></div>
+      <div class="vital vital--hp"><i id="hp-fill"></i><span id="hp-text">100</span></div>
+    </div>
+    <div class="arsenal">
+      <p><strong id="ammo"></strong><span class="woodcount">Wood <b id="wood">0</b></span></p>
+      <div id="weapons" class="weapons"></div>
+    </div>
+    <div id="match-log" class="match-log"></div>
+    <form id="match-chat" class="match-chat inline" hidden><input id="match-input" maxlength="120" placeholder="Say something to the match" autocomplete="off"><button class="btn btn--primary">Send</button></form>
+  </div>
+
+  <div id="pause" class="modal" hidden>
+    <div class="modal__box">
+      <h2>Paused</h2>
+      <p class="fineprint">Move: WASD. Shoot: left click. Aim: right click. Reload: R. Weapons: 1 to 4. Chest: E. Wall: Q. Chat: Enter.</p>
+      <button type="button" id="resume-btn" class="btn btn--primary btn--block">Resume</button>
+      <button type="button" id="quit-btn" class="btn btn--danger btn--block">Leave match</button>
+    </div>
+  </div>
+
+  <div id="results" class="results" hidden>
+    <h2 id="result-title"></h2>
+    <p id="result-sub"></p>
+    <div class="results__stats">
+      <span><b id="result-kills"></b>Eliminations</span>
+      <span><b id="result-damage"></b>Damage</span>
+      <span><b id="result-time"></b>Survived</span>
+    </div>
+    <p id="result-reward" class="results__reward"></p>
+    <div class="results__level"><span id="result-level"></span><i><i id="result-fill"></i></i></div>
+    <div class="results__buttons">
+      <button type="button" id="lobby-btn" class="btn">Back to lobby</button>
+      <button type="button" id="again-btn" class="btn-big">Play again</button>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="fps" class="fps" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script src="js/config/keys.js"></script>
+  <script src="js/config/game.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/audio.js"></script>
+  <script src="js/services/accounts.js"></script>
+  <script src="js/services/live.js"></script>
+  <script src="js/services/realtime.js"></script>
+  <script src="js/services/voice.js"></script>
+  <script src="js/lobby/characters.js"></script>
+  <script src="js/lobby/scene.js"></script>
+  <script src="js/core/progress.js"></script>
+  <script src="js/game/rules.js"></script>
+  <script src="js/game/world.js"></script>
+  <script src="js/game/fighter.js"></script>
+  <script src="js/game/bots.js"></script>
+  <script src="js/game/net.js"></script>
+  <script src="js/game/input.js"></script>
+  <script src="js/game/hud.js"></script>
+  <script src="js/game/match.js"></script>
+  <script src="js/ui/loading.js"></script>
+  <script src="js/ui/lobby.js"></script>
+  <script src="js/ui/locker.js"></script>
+  <script src="js/ui/shop.js"></script>
+  <script src="js/ui/social.js"></script>
+  <script src="js/ui/account.js"></script>
+  <script src="js/ui/settings.js"></script>
+  <script src="js/ui/menu.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

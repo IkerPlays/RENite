@@ -1,0 +1,20 @@
+{
+  "liveops": {
+    "modes": {
+      "solo": { "enabled": true },
+      "duo": { "enabled": true },
+      "squad": { "enabled": true },
+      "creative": { "enabled": false }
+    },
+    "event": {
+      "active": true,
+      "title": "Founders Week",
+      "subtitle": "Thanks for playing RENite this early.",
+      "endsAt": 1798761600000
+    },
+    "maintenance": {
+      "active": false,
+      "message": "Servers are under maintenance"
+    }
+  }
+}
