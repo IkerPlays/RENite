@@ -173,6 +173,20 @@ REN.characters = (() => {
 
   const fileFor = id => `assets/models/characters/${CUSTOM[id] ? CUSTOM[id].base : id}.glb`;
 
+  // The cloned body parts each get their own copy of the same skeleton. Sharing one
+  // saves the CPU from computing and uploading identical bones several times per frame.
+  function shareSkeletons(model) {
+    const found = [];
+    const same = (a, b) => a.bones.length === b.bones.length && a.bones.every((bone, i) => bone === b.bones[i] &&
+      a.boneInverses[i].elements.every((v, k) => Math.abs(v - b.boneInverses[i].elements[k]) < 1e-5));
+    model.traverse(node => {
+      if (!node.isSkinnedMesh) return;
+      const match = found.find(skeleton => same(skeleton, node.skeleton));
+      if (match) node.skeleton = match;
+      else found.push(node.skeleton);
+    });
+  }
+
   async function create(skinId) {
     const gltf = await load(fileFor(skinId));
     const model = THREE.SkeletonUtils.clone(gltf.scene);
@@ -181,6 +195,7 @@ REN.characters = (() => {
       if (node.isMesh) { node.castShadow = true; node.frustumCulled = false; }
     });
     if (CUSTOM[skinId]) CUSTOM[skinId].build(model);
+    shareSkeletons(model);
 
     const mixer = new THREE.AnimationMixer(model);
     const clip = name => mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, name));

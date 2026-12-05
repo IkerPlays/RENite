@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/img/logo.svg" alt="RENite" width="420"></p>
+
 # RENite
 
 An open source battle royale that runs in the browser.
@@ -31,7 +33,7 @@ and open `http://localhost:8000`.
 index.html
 css/                 styles
 js/config/           backend keys and game data
-js/core/             storage, UI helpers, audio
+js/core/             storage, UI helpers, audio, performance
 js/services/         Supabase, Firebase and voice
 js/lobby/            lobby scene and characters
 js/game/             matches: island, fighters, bots, networking and HUD

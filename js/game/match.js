@@ -214,7 +214,7 @@ REN.match = (() => {
     chest.open = true;
     chest.lid.position.set(0, 0.86, -0.42);
     chest.lid.rotation.x = -1.2;
-    chest.lid.material.emissiveIntensity = 0;
+    chest.lid.material = m.world.lids.open;
   }
 
   // Where a new wall would go: a few steps ahead, snapped to a grid and to the nearest axis.
@@ -432,14 +432,31 @@ REN.match = (() => {
         m.effects.splice(i, 1);
       }
     }
-    m.world.chests.forEach(c => { if (!c.open) c.lid.material.emissiveIntensity = 0.4 + Math.sin(m.time * 4) * 0.25; });
+    m.world.lids.closed.emissiveIntensity = 0.4 + Math.sin(m.time * 4) * 0.25;
 
     placeCamera(dt);
+    cull();
     placeTags();
     REN.hud.update(m);
     m.mapTick -= dt;
     if (m.mapTick <= 0) { m.mapTick = 0.15; REN.hud.minimap(m); }
     REN.input.endFrame();
+  }
+
+  const frustum = new THREE.Frustum(), screen = new THREE.Matrix4(), bounds = new THREE.Sphere(new THREE.Vector3(), 3.5);
+
+  // Fighters outside the view are not drawn, and distant ones animate less often.
+  function cull() {
+    m.camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(screen.multiplyMatrices(m.camera.projectionMatrix, m.camera.matrixWorldInverse));
+    for (const f of m.fighters) {
+      bounds.center.copy(f.pos).y += 1.2;
+      const distance = f.pos.distanceTo(m.camera.position);
+      const seen = f === m.view || frustum.intersectsSphere(bounds);
+      f.model.visible = seen && distance < 170;
+      f.detail = !f.model.visible ? 8 : distance > 70 ? 4 : distance > 35 ? 2 : 1;
+      f.shadow(distance < 30);
+    }
   }
 
   function placeTags() {
@@ -453,14 +470,37 @@ REN.match = (() => {
     });
   }
 
-  function loop() {
+  function loop(now = performance.now()) {
     if (!m) return;
     m.frame = requestAnimationFrame(loop);
+    const frozen = m.paused && !m.net;
+    // Menus and unfocused windows do not need a full frame rate.
+    let fps = REN.perf.limit();
+    if (frozen) fps = 5;
+    else if (m.paused || !$("results").hidden || !document.hasFocus()) fps = 20;
+    if (!m.due(now, fps)) return;
     let dt = Math.min(m.clock.getDelta(), 0.1);
-    if (m.paused && !m.net) return REN.scene.renderer.render(m.scene, m.camera);
     // Long frames are split so nobody walks through walls on slow devices.
-    while (dt > 0.001 && m) { const step = Math.min(dt, 0.034); tick(step); dt -= step; }
-    if (m) REN.scene.renderer.render(m.scene, m.camera);
+    if (!frozen) while (dt > 0.001 && m) { const step = Math.min(dt, 0.034); tick(step); dt -= step; }
+    if (m) draw(now, fps);
+  }
+
+  function draw(now, fps) {
+    const renderer = REN.scene.renderer;
+    // Resizing clears the canvas, so it has to happen before drawing.
+    if ((fps >= 30 || !fps) && REN.perf.adapt(now, fps)) REN.scene.resize();
+    if (m.drawn++ % REN.perf.preset().shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    renderer.render(m.scene, m.camera);
+    REN.perf.frames++;
+  }
+
+  // Frees the GPU memory of a finished match.
+  function dispose(match) {
+    match.scene.traverse(node => {
+      if (node.geometry) node.geometry.dispose();
+      if (node.skeleton && node.skeleton.dispose) node.skeleton.dispose();
+    });
+    if (match.sun.shadow.map) match.sun.shadow.map.dispose();
   }
 
   /* Start and end */
@@ -476,8 +516,9 @@ REN.match = (() => {
       scene.fog = new THREE.Fog(color("#bfe6fb"), 60, 230);
       scene.add(new THREE.HemisphereLight(color("#d6edff"), color("#6b8f4e"), 0.85));
       const sun = new THREE.DirectionalLight(color("#fff3dc"), 1.0);
-      sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
+      const quality = REN.perf.preset();
+      sun.castShadow = quality.shadows;
+      sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
       Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 90 });
       sun.shadow.bias = -0.0005;
       sun.shadow.normalBias = 0.03;
@@ -529,7 +570,7 @@ REN.match = (() => {
         camera: new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 600),
         clock: new THREE.Clock(), time: 0, yaw: self.yaw, pitch: -0.3, distance: 8, wish: v3(),
         circles: stormCircles(setup.seed), storm: null, stormTick: 0, netTick: 0, mapTick: 0,
-        effects: [], walls: new Map(), wallCount: 0, peers: new Set([self.id]), net: null,
+        due: REN.perf.limiter(), drawn: 0, effects: [], walls: new Map(), wallCount: 0, peers: new Set([self.id]), net: null,
         building: false, paused: false, over: false, attack, openChest, tags: []
       };
       m.storm = stormAt(m.circles, 0);
@@ -549,6 +590,8 @@ REN.match = (() => {
       }
 
       REN.scene.pause();
+      REN.perf.resetScale();
+      REN.scene.resize();
       $("matchload").hidden = true;
       $("hud").hidden = false;
       $("pause").hidden = true;
@@ -634,7 +677,9 @@ REN.match = (() => {
         const net = m.net;
         setTimeout(net.leave, 300);
       }
+      dispose(m);
       m = null;
+      REN.perf.resetScale();
     }
     REN.input.detach();
     ["hud", "pause", "results", "matchload", "touch"].forEach(id => { $(id).hidden = true; });

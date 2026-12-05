@@ -2,7 +2,7 @@
 window.REN = window.REN || {};
 
 REN.game = {
-  version: "0.3.0",
+  version: "0.3.1",
   maxParty: 4,
   guestCoins: 1500,
 

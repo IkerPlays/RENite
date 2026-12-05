@@ -46,9 +46,9 @@
   REN.loading.hide();
   problems.forEach(REN.ui.toast);
 
-  let last = REN.scene.frames;
+  let last = REN.perf.frames;
   setInterval(() => {
-    $("fps").textContent = (REN.scene.frames - last) * 2 + " FPS";
-    last = REN.scene.frames;
+    $("fps").textContent = (REN.perf.frames - last) * 2 + " FPS";
+    last = REN.perf.frames;
   }, 500);
 })();

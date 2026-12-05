@@ -5,7 +5,7 @@ REN.fighter = (() => {
   const RADIUS = 0.55;
   const ARMS = /^(upperarm|lowerarm|wrist|handslot|hand)\.?[lr]\b/;
 
-  function gun(kind) {
+  function makeGun(kind) {
     const def = REN.rules.weapons[kind];
     const { color } = REN.characters;
     const group = new THREE.Group();
@@ -14,7 +14,6 @@ REN.fighter = (() => {
     const box = (w, h, d, m, x, y, z) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
       mesh.position.set(x, y, z);
-      mesh.castShadow = true;
       group.add(mesh);
     };
     if (def.melee) {
@@ -28,6 +27,13 @@ REN.fighter = (() => {
       if (kind === "longshot") box(0.1, 0.4, 0.1, dark, 0, 0.45, 0.18);
     }
     return group;
+  }
+
+  // Every holder shares the same geometry and materials.
+  const guns = new Map();
+  function gun(kind) {
+    if (!guns.has(kind)) guns.set(kind, makeGun(kind));
+    return guns.get(kind).clone();
   }
 
   // Splits two clips so the legs can run while the arms hold a weapon.
@@ -58,6 +64,9 @@ REN.fighter = (() => {
 
     const hand = model.getObjectByName("handslotr") || model.getObjectByName("handslot.r");
     let held = null, legs = null, arms = null, chopTime = 0;
+    let pending = 0, skipped = Math.floor(Math.random() * 8), casting = true;
+    const meshes = [];
+    model.traverse(n => { if (n.isMesh && n.castShadow) meshes.push(n); });
 
     function fade(current, next) {
       if (current === next) return next;
@@ -76,6 +85,13 @@ REN.fighter = (() => {
       kills: 0, damage: 0, wood: REN.rules.startWood,
       weapons: ["pickaxe", "blaster"], ammo: { blaster: 14 }, slot: 1,
       cooldown: 0, reloading: 0, anim: "Idle", celebrating: false,
+      detail: 1, // animate every Nth frame
+
+      shadow(value) {
+        if (value === casting) return;
+        casting = value;
+        meshes.forEach(n => { n.castShadow = value; });
+      },
 
       get weapon() { return f.weapons[f.slot]; },
 
@@ -146,7 +162,8 @@ REN.fighter = (() => {
           diff = Math.atan2(Math.sin(diff), Math.cos(diff));
           model.rotation.y += diff * Math.min(1, dt * 18);
         }
-        mixer.update(dt);
+        pending += dt;
+        if (++skipped >= f.detail) { mixer.update(pending); pending = 0; skipped = 0; }
       },
 
       die() {

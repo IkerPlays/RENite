@@ -7,7 +7,7 @@ REN.store = (() => {
   function defaults() {
     return {
       mode: "solo",
-      settings: { master: 70, music: 30, sfx: 70, quality: "medium", showFps: false },
+      settings: { master: 70, music: 30, sfx: 70, quality: "medium", fpsLimit: "60", showFps: false },
       keys: Object.fromEntries(REN.game.controls.map(c => [c.id, c.key])),
       guest: {
         username: "Player" + Math.floor(1000 + Math.random() * 9000),

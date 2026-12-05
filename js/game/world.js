@@ -30,19 +30,22 @@ REN.world = (() => {
     const obstacles = [];
     const chests = [];
     const places = [];
-    const flat = (hex, extra) => new THREE.MeshStandardMaterial({ color: color(hex), roughness: 0.95, ...extra });
+    const flat = (hex, extra) => new THREE.MeshLambertMaterial({ color: color(hex), ...extra });
     const R = REN.rules.island;
+    const scenery = REN.batch.create();
 
-    const disc = (radius, hex, y) => {
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 72), flat(hex));
+    const disc = (radius, hex, y, inner = 0) => {
+      const shape = inner ? new THREE.RingGeometry(inner, radius, 72) : new THREE.CircleGeometry(radius, 72);
+      const mesh = new THREE.Mesh(shape, flat(hex));
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.y = y;
       mesh.receiveShadow = true;
       group.add(mesh);
       return mesh;
     };
-    disc(600, "#1f7fd0", -0.35);
-    disc(R + 7, "#e8d391", -0.05);
+    // Rings, so the GPU does not shade water and sand hidden under the grass.
+    disc(600, "#1f7fd0", -0.35, R + 5);
+    disc(R + 7, "#e8d391", -0.05, R - 1);
     disc(R + 1, "#5cae41", 0);
 
     const names = new Set(Object.keys(SIZE).concat(["tree_single_A", "tree_single_B", "rock_single_A",
@@ -50,13 +53,12 @@ REN.world = (() => {
     const models = {};
     await Promise.all([...names].map(async n => { models[n] = (await load(`assets/models/world/${n}.glb`)).scene; }));
 
-    function put(name, x, z, scale, turn, y = 0) {
+    function put(name, x, z, scale, turn, y = 0, cast = true) {
       const mesh = models[name].clone(true);
       mesh.position.set(x, y, z);
       mesh.scale.setScalar(scale);
       mesh.rotation.y = turn;
-      mesh.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-      group.add(mesh);
+      scenery.add(mesh, cast);
       return mesh;
     }
 
@@ -70,25 +72,34 @@ REN.world = (() => {
       const size = raw.getSize(new THREE.Vector3());
       const scale = SIZE[name] / Math.max(size.x, size.z);
       const mesh = put(name, x, z, scale, turn);
-      mesh.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(mesh);
       // Slightly tighter than the visual bounds, so roofs overhang.
       obstacles.push({ type: "box", minX: box.min.x + 0.35, maxX: box.max.x - 0.35, minZ: box.min.z + 0.35, maxZ: box.max.z - 0.35, h: box.max.y * 0.92 });
     }
 
+    const wood = flat("#a0632c"), gold = flat("#fff3b0");
+    const lidShape = new THREE.BoxGeometry(1.16, 0.28, 0.8);
+    const lids = {
+      closed: flat("#ffc531", { emissive: color("#ffae00"), emissiveIntensity: 0.55 }),
+      open: flat("#ffc531")
+    };
+    const bodyShape = new THREE.BoxGeometry(1.1, 0.6, 0.75), lockShape = new THREE.BoxGeometry(0.18, 0.24, 0.1);
+
     function chest(x, z) {
-      const mesh = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.75), flat("#a0632c"));
+      const turn = rand() * Math.PI * 2;
+      const base = new THREE.Group();
+      const body = new THREE.Mesh(bodyShape, wood);
       body.position.y = 0.3;
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.28, 0.8),
-        flat("#ffc531", { emissive: color("#ffae00"), emissiveIntensity: 0.55 }));
-      lid.position.y = 0.74;
-      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.1), flat("#fff3b0"));
+      const lock = new THREE.Mesh(lockShape, gold);
       lock.position.set(0, 0.55, 0.42);
-      mesh.add(body, lid, lock);
-      mesh.position.set(x, 0, z);
-      mesh.rotation.y = rand() * Math.PI * 2;
-      mesh.traverse(n => { if (n.isMesh) n.castShadow = true; });
+      base.add(body, lock);
+      const mesh = new THREE.Group();
+      const lid = new THREE.Mesh(lidShape, lids.closed);
+      lid.position.y = 0.74;
+      lid.castShadow = true;
+      mesh.add(lid);
+      [base, mesh].forEach(g => { g.position.set(x, 0, z); g.rotation.y = turn; });
+      scenery.add(base);
       group.add(mesh);
       chests.push({ x, z, mesh, lid, open: false, roll: rand() });
     }
@@ -123,8 +134,8 @@ REN.world = (() => {
       const p = spot(0, 0, R - 2, 1.6);
       if (!p || nearVillage(p.x, p.z)) continue;
       const s = 3.8 + rand() * 1.8;
-      const mesh = put(rand() < 0.5 ? "tree_single_A" : "tree_single_B", p.x, p.z, s, rand() * 6);
-      obstacles.push({ type: "cyl", x: p.x, z: p.z, r: 0.55, h: s * 1.15, tree: mesh });
+      put(rand() < 0.5 ? "tree_single_A" : "tree_single_B", p.x, p.z, s, rand() * 6);
+      obstacles.push({ type: "cyl", x: p.x, z: p.z, r: 0.55, h: s * 1.15, tree: true });
     }
     for (let k = 0; k < 35; k++) {
       const p = spot(0, 0, R - 4, 2);
@@ -137,14 +148,14 @@ REN.world = (() => {
     // Scenery far out at sea.
     for (let k = 0; k < 11; k++) {
       const a = k / 11 * Math.PI * 2 + rand() * 0.3, d = R + 55 + rand() * 40;
-      put(k % 2 ? "mountain_A_grass_trees" : "mountain_B_grass_trees", Math.cos(a) * d, Math.sin(a) * d, 9 + rand() * 7, rand() * 6, -1);
+      put(k % 2 ? "mountain_A_grass_trees" : "mountain_B_grass_trees", Math.cos(a) * d, Math.sin(a) * d, 9 + rand() * 7, rand() * 6, -1, false);
     }
     for (let k = 0; k < 12; k++) {
-      const m = put("cloud_big", (rand() - 0.5) * 260, (rand() - 0.5) * 260, 2.5 + rand() * 2, rand(), 38 + rand() * 14);
-      m.traverse(n => { n.castShadow = false; });
+      put("cloud_big", (rand() - 0.5) * 260, (rand() - 0.5) * 260, 2.5 + rand() * 2, rand(), 38 + rand() * 14, false);
     }
 
-    return { group, obstacles, chests, places, rand };
+    scenery.build(group);
+    return { group, obstacles, chests, places, lids, rand };
   }
 
   /* Geometry queries */

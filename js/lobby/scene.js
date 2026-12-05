@@ -18,6 +18,8 @@ REN.scene = (() => {
   let renderer, scene, camera, clock, canvas, sun;
   let idleTime = 0;
   let paused = false;
+  let dragging = false;
+  let due;
   const actors = []; // 0 = local player, 1..3 = squad slots
   const tokens = [];
   let view = "play";
@@ -130,6 +132,7 @@ REN.scene = (() => {
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    renderer.setPixelRatio(REN.perf.pixelRatio());
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -158,25 +161,22 @@ REN.scene = (() => {
 
   function applyQuality() {
     if (!renderer) return;
-    const q = REN.store.data.settings.quality;
-    const dpr = window.devicePixelRatio || 1;
-    renderer.setPixelRatio(Math.min(dpr, q === "low" ? 0.75 : q === "medium" ? 1.4 : 2));
-    sun.castShadow = q !== "low";
-    const size = q === "high" ? 2048 : 1024;
-    sun.shadow.mapSize.set(size, size);
+    const quality = REN.perf.preset();
+    sun.castShadow = quality.shadows;
+    sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     resize();
   }
 
   function bindDrag() {
     let lastX = null;
-    canvas.addEventListener("pointerdown", e => { if (paused) return; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointerdown", e => { if (paused) return; lastX = e.clientX; dragging = true; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener("pointermove", e => {
       if (lastX === null) return;
       rotation += (e.clientX - lastX) * 0.012;
       lastX = e.clientX;
     });
-    ["pointerup", "pointercancel"].forEach(n => canvas.addEventListener(n, () => { lastX = null; }));
+    ["pointerup", "pointercancel"].forEach(n => canvas.addEventListener(n, () => { lastX = null; dragging = false; }));
   }
 
   // Screen position of a squad slot (index 1..3), used to place name tags and invite buttons.
@@ -186,10 +186,20 @@ REN.scene = (() => {
     return { x: (v.x + 1) / 2 * window.innerWidth, y: (1 - v.y) / 2 * window.innerHeight };
   }
 
-  function frame() {
+  // The lobby idles at a low frame rate, and lower still while something covers it.
+  function frameRate() {
+    const full = REN.perf.limit() || 60;
+    if (document.getElementById("menu").hidden) return 5;
+    if (!document.hasFocus()) return 10;
+    if (dragging) return full;
+    if ((view !== "play" && view !== "locker") || document.querySelector(".modal:not([hidden])")) return 15;
+    return REN.perf.limit() ? 30 : 60;
+  }
+
+  function frame(now = performance.now()) {
     requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    if (paused) return; // a match is using the renderer
+    if (paused || !due(now, frameRate())) return; // paused: a match is using the renderer
+    const dt = Math.min(clock.getDelta(), 0.1);
     const k = 1 - Math.pow(0.003, dt);
     actors.forEach(a => a && a.mixer.update(dt));
     idleTime += dt;
@@ -203,17 +213,21 @@ REN.scene = (() => {
     offset += (target.offset - offset) * k;
     const w = window.innerWidth, h = window.innerHeight;
     camera.setViewOffset(w, h, offset * w, 0, w, h);
+    renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     api.frames++;
+    REN.perf.frames++;
     REN.bus.emit("frame");
   }
 
   async function init(element) {
     if (!window.THREE || !THREE.GLTFLoader) throw new Error("3D library failed to load. Check your connection.");
     canvas = element;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: REN.perf.preset().antialias });
+    due = REN.perf.limiter();
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false; // redrawn only when a loop asks for it
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
     scene.background = skyTexture();
@@ -241,10 +255,10 @@ REN.scene = (() => {
   }
 
   const api = {
-    init, setPlayer, setSquad, setView, applyQuality, project, frames: 0,
+    init, setPlayer, setSquad, setView, applyQuality, resize, project, frames: 0,
     get renderer() { return renderer; },
     pause() { paused = true; },
-    resume() { paused = false; resize(); }
+    resume() { paused = false; clock.getDelta(); resize(); }
   };
   return api;
 })();

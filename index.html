@@ -6,6 +6,11 @@
   <title>RENite</title>
   <meta name="description" content="RENite, an open source battle royale">
   <meta name="theme-color" content="#0a3f8f">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="assets/img/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="assets/img/logo.svg" as="image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -19,7 +24,7 @@
   <canvas id="scene" aria-hidden="true"></canvas>
 
   <section id="loading" class="loading">
-    <h1 class="logo logo--big">RENite</h1>
+    <h1 class="logo logo--big"><img src="assets/img/logo.svg" alt="RENite"></h1>
     <div class="loading__action">
       <div id="loading-busy" class="loading__busy"><span class="spinner"></span>Loading</div>
       <button type="button" id="continue-btn" class="btn-big" hidden>Continue</button>
@@ -29,7 +34,7 @@
 
   <main id="menu" class="menu" data-view="play" hidden>
     <header class="topbar">
-      <span class="logo logo--small">RENite</span>
+      <span class="logo logo--small"><img src="assets/img/logo.svg" alt="RENite"></span>
       <nav class="tabs">
         <button type="button" class="tab" data-tab="play">Play</button>
         <button type="button" class="tab" data-tab="locker">Locker</button>
@@ -143,6 +148,9 @@
         <label class="field"><span>Quality</span>
           <select data-setting="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
         </label>
+        <label class="field"><span>Frame rate limit</span>
+          <select data-setting="fpsLimit"><option value="30">30 FPS (saves power)</option><option value="60">60 FPS</option><option value="120">120 FPS</option><option value="0">Unlimited</option></select>
+        </label>
         <label class="field"><span>Show FPS</span><input type="checkbox" data-setting="showFps"></label>
         <div class="field"><span>Fullscreen</span><button type="button" id="fullscreen-btn" class="btn">Toggle</button></div>
         <h4>Controls</h4>
@@ -206,7 +214,7 @@
     </div>
   </div>
 
-  <div id="matchload" class="matchload" hidden><span class="logo logo--big">RENite</span><p><span class="spinner"></span>Building the island</p></div>
+  <div id="matchload" class="matchload" hidden><span class="logo logo--big"><img src="assets/img/logo.svg" alt="RENite"></span><p><span class="spinner"></span>Building the island</p></div>
 
   <div id="hud" class="hud" hidden>
     <div id="vignette" class="vignette"></div>
@@ -280,6 +288,7 @@
   <script src="js/config/keys.js"></script>
   <script src="js/config/game.js"></script>
   <script src="js/core/store.js"></script>
+  <script src="js/core/perf.js"></script>
   <script src="js/core/ui.js"></script>
   <script src="js/core/audio.js"></script>
   <script src="js/services/accounts.js"></script>
@@ -290,6 +299,7 @@
   <script src="js/lobby/scene.js"></script>
   <script src="js/core/progress.js"></script>
   <script src="js/game/rules.js"></script>
+  <script src="js/game/batch.js"></script>
   <script src="js/game/world.js"></script>
   <script src="js/game/fighter.js"></script>
   <script src="js/game/bots.js"></script>
