@@ -1,47 +1,40 @@
 # RENite
 
-Battle royale **open source** hecho por Iker's Studio. Sin pay to win y jugable desde el navegador.
+An open source battle royale that runs in the browser.
 
-> Estado: Pre-Alpha (v0.1.0). Incluye pantalla de carga, lobby 3D y menú.
+Pre-alpha: loading screen, 3D lobby, locker, daily item shop, accounts, friends, parties, text and voice chat. Matches are not playable yet.
 
-## Cómo probarlo
-
-Abre `index.html` en el navegador. Necesita internet la primera vez para cargar Three.js y las fuentes.
-
-## Estructura
+## Run it
+3D models need a web server. Either host the folder (Netlify, GitHub Pages) or run:
 
 ```
-RENite/
-├── index.html        Página principal
-├── css/
-│   ├── base.css      Colores, fuentes y estilos comunes
-│   ├── loading.css   Pantalla de carga
-│   └── menu.css      Menú, ventanas y móvil
-├── js/
-│   ├── config.js     Textos, modos, aspectos y novedades
-│   ├── storage.js    Guardado local
-│   ├── audio.js      Música y efectos
-│   ├── lobby3d.js    Escena 3D y personaje
-│   ├── loading.js    Lógica de la carga
-│   ├── menu.js       Lógica del menú
-│   └── main.js       Arranque
-├── LICENSE
-└── README.md
+python -m http.server 8000
 ```
 
-## Hoja de ruta
+and open `http://localhost:8000`.
 
-- [x] Pantalla de carga y menú
-- [ ] Movimiento y cámara en tercera persona
-- [ ] Primer mapa
-- [ ] Armas, construcción y tormenta
-- [ ] Multijugador
-- [ ] Migración a un motor de juego
+## Layout
 
-## Contribuir
+```
+index.html
+css/                 styles
+js/config/           backend keys and game data
+js/core/             storage, UI helpers, audio
+js/services/         Supabase, Firebase and voice
+js/lobby/            3D scene
+js/ui/               screens
+assets/              models and images
+database/            SQL, edge function and Firebase rules
+docs/SETUP.md        backend setup
+```
 
-Haz un fork, crea una rama y abre un pull request.
+## Roadmap
+- Third person movement and first island
+- Weapons, building and storm
+- Matchmaking and game servers
+- Move to a game engine
 
-## Licencia
+## License
+Code: MIT. Models: see CREDITS.md.
 
-MIT. RENite es un proyecto independiente y no está afiliado a Epic Games ni a Fortnite.
+RENite is an independent project and is not affiliated with Epic Games or Fortnite.

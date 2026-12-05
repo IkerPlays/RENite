@@ -1,32 +1,52 @@
-/* ===== Arranque del juego ===== */
-(async function () {
-  const canvas = document.getElementById("scene");
+// Boot sequence.
+(async () => {
+  const { $ } = REN.ui;
 
-  await REN.loading.run([
-    { text: "Cargando perfil...", run: () => REN.menu.init() },
+  if (location.protocol === "file:") {
+    REN.loading.fail("Browsers block 3D models on local files. Upload the game to Netlify or GitHub Pages, or run: python -m http.server");
+    return;
+  }
+
+  REN.menu.init();
+  REN.settingsUI.init();
+  REN.accountUI.init();
+  REN.lobbyUI.init();
+  REN.lockerUI.init();
+  REN.shopUI.init();
+  REN.socialUI.init();
+
+  let sceneReady = true;
+  const problems = await REN.loading.run([
     {
-      text: "Cargando fuentes...",
-      // Máximo 3 s: si no hay internet, el juego sigue
-      run: () => Promise.race([
-        document.fonts ? document.fonts.ready : Promise.resolve(),
-        new Promise(r => setTimeout(r, 3000))
-      ])
+      name: "Lobby", timeout: 40000,
+      run: async () => {
+        try {
+          await REN.scene.init($("scene"));
+          await REN.scene.setPlayer(REN.accounts.profile.equipped);
+        } catch (err) { sceneReady = false; throw err; }
+      }
     },
-    { text: "Construyendo la isla...", run: () => REN.lobby.init(canvas) },
-    { text: "Preparando el lobby...", run: () => new Promise(r => requestAnimationFrame(() => r())) }
+    { name: "Accounts", run: () => REN.accounts.init() },
+    { name: "Live server", run: async () => { await REN.live.init(); await REN.lobbyUI.loadNews(); await REN.shopUI.load(); } },
+    { name: "Realtime", run: () => REN.realtime.init() }
   ]);
 
-  await REN.loading.waitForPlayer();
+  if (!sceneReady) {
+    REN.loading.fail(problems.join(". ") + ". Reload to try again.");
+    return;
+  }
+
+  await REN.loading.waitForContinue();
   REN.audio.init();
   REN.audio.play("start");
-  REN.menu.show();
+  $("menu").hidden = false;
+  REN.menu.show("play");
   REN.loading.hide();
+  problems.forEach(REN.ui.toast);
 
-  // Contador de FPS
-  let last = 0;
+  let last = REN.scene.frames;
   setInterval(() => {
-    const frames = REN.lobby.frames;
-    document.getElementById("fps").textContent = (frames - last) * 2 + " FPS";
-    last = frames;
+    $("fps").textContent = (REN.scene.frames - last) * 2 + " FPS";
+    last = REN.scene.frames;
   }, 500);
 })();
