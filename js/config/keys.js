@@ -1,15 +1,16 @@
-// Backend keys. Leave a block empty to run that part in offline mode.
-// Only public keys go here (Supabase anon/publishable key, Firebase web config).
-// Never paste a Supabase service_role / secret key in this file.
 window.REN = window.REN || {};
 
 REN.keys = {
-  // Supabase project 1: auth, profiles, skins, friends
-  accounts: { url: "", anonKey: "" },
-
-  // Supabase project 2: daily shop, news, matches, realtime positions
-  live: { url: "", anonKey: "" },
-
-  // Firebase: LiveOps, party lobby, text chat, voice signaling
-  firebase: { apiKey: "", authDomain: "", databaseURL: "", projectId: "", appId: "" }
+  accounts: { url: "https://ekfglaasnbgwuwrbzehj.supabase.co", anonKey: "sb_publishable_ATf6fE518f5TnPS4ea2z4A_fBoFqkqf" },
+  live:     { url: "https://xnzjcxmkbhrifhqdbyaf.supabase.co", anonKey: "sb_publishable_i_1M7L4x0SFnv5u9n96klw_GyBGPvv0" },
+  firebase: {
+    apiKey: "AIzaSyCgatY4DHVIbx2hVV_IlDT9PrxQYsuaImI",
+    authDomain: "renite-38303.firebaseapp.com",
+    databaseURL: "https://renite-38303-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "renite-38303",
+    storageBucket: "renite-38303.firebasestorage.app",
+    messagingSenderId: "677723641670",
+    appId: "1:677723641670:web:6a0d50c75734e852da7747",
+    measurementId: "G-QRE1N4VW0C"
+  }
 };
