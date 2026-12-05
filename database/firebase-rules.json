@@ -1,0 +1,51 @@
+{
+  "rules": {
+    "liveops": {
+      ".read": true,
+      ".write": false
+    },
+    "rooms": {
+      "$room": {
+        "members": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 'skin', 'voice', 'joinedAt'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+            "skin": { ".validate": "newData.isString() && newData.val().length <= 30" },
+            "voice": { ".validate": "newData.isBoolean()" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "chat": {
+          ".read": "auth != null && root.child('rooms/' + $room + '/members/' + auth.uid).exists()",
+          "$message": {
+            ".write": "auth != null && !data.exists() && root.child('rooms/' + $room + '/members/' + auth.uid).exists()",
+            ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at'])",
+            "uid": { ".validate": "newData.val() === auth.uid" },
+            "name": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "signals": {
+          "$to": {
+            ".read": "auth != null && auth.uid === $to",
+            ".write": "auth != null && auth.uid === $to",
+            "$from": {
+              ".write": "auth != null && auth.uid === $from && root.child('rooms/' + $room + '/members/' + auth.uid).exists()",
+              "$signal": {
+                ".validate": "newData.hasChildren(['type', 'data'])",
+                "type": { ".validate": "newData.val() === 'offer' || newData.val() === 'answer' || newData.val() === 'ice'" },
+                "data": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+                "$other": { ".validate": false }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
